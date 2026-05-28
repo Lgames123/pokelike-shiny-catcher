@@ -1,7 +1,7 @@
 // Safety check: Only activate if this page is indeed the Pokémon game page
 if (document.getElementById('catch-screen') || document.getElementById('map-screen')) {
   (function() {
-    console.log("%c✨ Shiny Autopilot (V11 - Live UI Delays Edition) Activated! ✨", "color: gold; font-size: 16px; font-weight: bold; background: #11001a; padding: 6px 12px; border: 1px solid gold; border-radius: 4px;");
+    console.log("%c✨ Shiny Autopilot (V12 - Background Keep-Alive Edition) Activated! ✨", "color: gold; font-size: 16px; font-weight: bold; background: #11001a; padding: 6px 12px; border: 1px solid gold; border-radius: 4px;");
 
     // Force the page to always think it is focused and visible (Emulate Focused Page Hack)
     try {
@@ -16,7 +16,11 @@ if (document.getElementById('catch-screen') || document.getElementById('map-scre
     let lastShinyTriggeredTime = 0;
     let attempts = parseInt(localStorage.getItem('shiny_detector_attempts') || '0', 10);
 
-    // --- GLOBAL EXPOSURE OF SPEED PRESETS (Allows live console tweaking!) ---
+    // Background Keep-Alive Audio objects
+    let keepAliveAudioCtx = null;
+    let keepAliveOscillator = null;
+
+    // --- GLOBAL EXPOSURE OF SPEED PRESETS ---
     window.shinyAutopilotDelays = {
       hyperreset: { settleCatch: 15,  reroll: 0,   skip: 0,   reset: 100, map: 100, retry: 50  }, // Absolute maximum tick limit!
       instareset: { settleCatch: 100, reroll: 0,   skip: 0,   reset: 350, map: 250, retry: 200 }, // Safe insta-reset
@@ -158,6 +162,43 @@ if (document.getElementById('catch-screen') || document.getElementById('map-scre
     function updateAttemptsDisplay() {
       const attemptsEl = document.getElementById('autopilot-attempts');
       if (attemptsEl) attemptsEl.textContent = attempts;
+    }
+
+    // --- CHROMIUM BACKGROUND KEEP-ALIVE HACK ---
+    // Instantiates a silent oscillator hooked to the AudioContext.
+    // Chromium exempts any media-playing tab from background timer throttling.
+    function startBackgroundKeepAlive() {
+      try {
+        if (keepAliveAudioCtx) return;
+        keepAliveAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        keepAliveOscillator = keepAliveAudioCtx.createOscillator();
+        const silentGain = keepAliveAudioCtx.createGain();
+        
+        silentGain.gain.setValueAtTime(0.0, keepAliveAudioCtx.currentTime); // 100% Muted / Silent
+        
+        keepAliveOscillator.connect(silentGain);
+        silentGain.connect(keepAliveAudioCtx.destination);
+        
+        keepAliveOscillator.start();
+        console.log("🟢 [Keep-Alive Engine] Silent background AudioContext initialized.");
+      } catch (e) {
+        console.warn("Could not start keep-alive audio context:", e);
+      }
+    }
+
+    function stopBackgroundKeepAlive() {
+      try {
+        if (keepAliveOscillator) {
+          keepAliveOscillator.stop();
+          keepAliveOscillator.disconnect();
+          keepAliveOscillator = null;
+        }
+        if (keepAliveAudioCtx) {
+          keepAliveAudioCtx.close();
+          keepAliveAudioCtx = null;
+        }
+        console.log("🔴 [Keep-Alive Engine] Silent background AudioContext deactivated.");
+      } catch (e) {}
     }
 
     // --- CORE SHINY DETECTION ENGINE ---
@@ -386,6 +427,10 @@ if (document.getElementById('catch-screen') || document.getElementById('map-scre
       }
 
       updateStatus("Engaged. Initiating cycle...");
+      
+      // Start silent background keep-alive to bypass Chromium timer throttling!
+      startBackgroundKeepAlive();
+      
       runAutomationCycle();
     }
 
@@ -406,6 +451,9 @@ if (document.getElementById('catch-screen') || document.getElementById('map-scre
         indicator.style.background = "red";
         indicator.style.boxShadow = "0 0 8px red";
       }
+
+      // Stop background keep-alive audio context
+      stopBackgroundKeepAlive();
 
       updateStatus("Autopilot Disengaged.");
     }
