@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Shiny Autopilot & Detector",
+  "version": "1.0",
+  "description": "Auto-farms catch encounters and alerts when target shiny Pokémon appear.",
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_end",
+      "all_frames": true
+    }
+  ],
+  "icons": {
+    "128": "icon.png"
+  }
+}
